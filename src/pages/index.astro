@@ -91,7 +91,7 @@ const bandQuote = review('anna-k');   // null until approved (or PREVIEW)
 >
   <!-- 1 · Hero: "Come in" -->
   <DoorStage>
-    <h1 id="hero-title" class="hero__title">Hands that <em>listen</em>.</h1>
+    <h1 id="hero-title" class="hero__title"><span class="hw">Hands that</span> <span class="hw"><em>listen</em>.</span></h1>
     <p class="hero__sub">Massage, facials and body treatments in San Diego (Mission Valley) and Del Mar.</p>
     <div class="hero__actions">
       <Button open="book" variant="outline" track="book_click" trackProps={{ placement: 'hero' }}>Book a visit</Button>
@@ -159,7 +159,7 @@ const bandQuote = review('anna-k');   // null until approved (or PREVIEW)
   <!-- 4 · Katy -->
   <Section labelledby="katy-title" class="katy">
     <div class="katy__grid">
-      <ArchFrame asset="hands-4x5" ratio="4 / 5" sizes="(min-width: 900px) 34vw, 80vw" class="katy__arch" parallax />
+      <ArchFrame asset="hands-4x5" ratio="4 / 5" sizes="(min-width: 900px) 34vw, 92vw" class="katy__arch" open />
       <div class="katy__text">
         <p class="eyebrow">Book with the owner</p>
         <h2 id="katy-title">Massage with <em>Katy</em></h2>
@@ -309,7 +309,13 @@ const bandQuote = review('anna-k');   // null until approved (or PREVIEW)
   .katy__grid { display: grid; gap: clamp(2rem, 6vw, 6rem); align-items: center; }
   @media (min-width: 900px) { .katy__grid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); } }
   :global(.katy__arch) { width: min(100%, 440px); justify-self: center; }
-  @media (max-width: 899px) { :global(.katy__arch) { width: min(78%, 360px); } }
+  /* Phones: balance the space around the photo (owner, 29 Nov 2026): no extra top padding, so the gap above the
+     photo is the previous section's bottom padding (var(--section)); the gap below is the same var(--section). */
+  @media (max-width: 899px) {
+    :global(.section.katy) { padding-top: 0; }
+    .katy__grid { gap: var(--section); }
+  }
+  @media (max-width: 899px) { .katy__grid :global(.katy__arch) { width: 100%; max-width: 560px; } }   /* card width, like the treatment cards (ArchFrame open) */
   .katy__text { display: flex; flex-direction: column; gap: 1.1rem; }
   :global(.katy__svc) { margin-top: 0.5rem; }
   :global(.katy__quote) { margin-top: 1.25rem; padding-top: 1.5rem; border-top: 1px solid var(--hairline); }
@@ -348,8 +354,10 @@ const bandQuote = review('anna-k');   // null until approved (or PREVIEW)
   /* ---- 7 Doors + final ---- */
   .spas__title { font-size: clamp(2.5rem, 1.7rem + 3.2vw, 4.75rem); line-height: 1; text-align: center; margin-inline: auto; max-width: 14ch; }
   .spas__title .line { display: block; }
-  .spas__doors { display: grid; gap: clamp(3rem, 6vw, 4rem); margin: clamp(2.5rem, 6vw, 5rem) auto 0; max-width: 980px; }
-  @media (min-width: 760px) { .spas__doors { grid-template-columns: 1fr 1fr; gap: clamp(2rem, 5vw, 5rem); } }
+  /* minmax(0, 1fr): iPhone Safari sized the single column to the door's min-content and drew the arch wider than
+     the screen (owner report, 3 Dec 2026). */
+  .spas__doors { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(3rem, 6vw, 4rem); margin: clamp(2.5rem, 6vw, 5rem) auto 0; max-width: 980px; }
+  @media (min-width: 760px) { .spas__doors { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); } }
   @media (max-width: 759px) { .spas__doors { max-width: 400px; } }
   .final { margin-top: clamp(4rem, 9vw, 7rem); padding-top: clamp(2.5rem, 5vw, 4rem); border-top: 1px solid var(--hairline); text-align: center; display: grid; justify-items: center; gap: 0.75rem; }
   .final__title { font-size: var(--fs-h2); line-height: 1.05; }

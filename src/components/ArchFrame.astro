@@ -15,11 +15,12 @@ interface Props {
   loading?: 'lazy' | 'eager';
   class?: string;
   parallax?: boolean;      // gentle scroll drift (styles/motion.css)
+  open?: boolean;          // phones (<900px): card-sized arch that opens to a rounded card as it scrolls into view (owner, 29 Nov 2026)
 }
-const { asset: a, ratio = '4 / 5', sizes = '(min-width: 1024px) 40vw, 90vw', alt, loading = 'lazy', class: cls, parallax = false } = Astro.props;
+const { asset: a, ratio = '4 / 5', sizes = '(min-width: 1024px) 40vw, 90vw', alt, loading = 'lazy', class: cls, parallax = false, open = false } = Astro.props;
 const img = typeof a === 'string' ? getAsset(a) : a;
 ---
-<figure class:list={['arch', cls]} style={`--arch-ratio: ${ratio}; --pos: ${objectPosition(img)}`} data-parallax={parallax ? '' : undefined}>
+<figure class:list={['arch', cls]} style={`--arch-ratio: ${ratio}; --pos: ${objectPosition(img)}`} data-parallax={parallax ? '' : undefined} data-open={open ? '' : undefined}>
   <Picture
     src={img.src}
     formats={['avif', 'webp']}
@@ -47,5 +48,25 @@ const img = typeof a === 'string' ? getAsset(a) : a;
     object-position: var(--pos, 50% 50%);
     clip-path: inset(0 round 50cqi 50cqi 0 0);
     background: var(--sand);
+  }
+
+  /* Opening arch (phones and tablets <900px), owner request 29 Nov 2026: card-sized (the width of the text, like the
+     "What would you like today?" cards), starts as an arch and opens to a rounded card as it scrolls into view.
+     Bottom inset is always 0, so there is never empty space under it. Static arch with reduced motion, Pause motion,
+     JS off, or no scroll-driven animation support. */
+  @media (max-width: 899px) {
+    .arch[data-open] :global(img) { clip-path: inset(2% 6% 0 6% round 44cqi 44cqi 0 0); }
+    @keyframes arch-open {
+      from { clip-path: inset(2% 6% 0 6% round 44cqi 44cqi 0 0); }
+      to { clip-path: inset(0 0 0 0 round var(--radius-card) var(--radius-card) var(--radius-card) var(--radius-card)); }
+    }
+    @supports (animation-timeline: view()) {
+      @media (prefers-reduced-motion: no-preference) {
+        :global(html[data-fx]:not([data-motion='paused'])) .arch[data-open] :global(img) {   /* JS on only, like the site's other motion */
+          animation-name: arch-open; animation-timing-function: linear; animation-fill-mode: both; animation-duration: auto;
+          animation-timeline: view(); animation-range: entry 30% cover 50%;
+        }
+      }
+    }
   }
 </style>

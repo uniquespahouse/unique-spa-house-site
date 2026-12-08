@@ -7,7 +7,10 @@
 - Same with scroll-driven animations unavailable (Safari < 26 / Firefox simulation): reveals and parallax still run.
 - Reduced motion, Pause motion and JS off: nothing armed, no word split, no load animation, ticker static, all visible.
 - Word-split headings keep their accessible name; the ticker lists live treatments only and has a working Pause.
-- Header lotus draws on the first page of a visit only. Chip price cross-fade fires. Menu items cascade.
+- Home intro survives the tiny scroll iPhone Safari fires on load; a real scroll still finishes it. Phone hero not pinned; spa doors fit the screen.
+- Seasonal Christmas theme (season.snow.theme): pine and cranberry tokens, snow on the logo, axe 0 serious/critical with it on, usual look with JS off.
+- Seasonal snow (site.json season.snow): shows with ?snow=1, never takes a tap, off with reduced motion, Pause motion and JS off, follows its dates.
+- Header lotus draws on every full page load (owner, 29 Nov 2026), not on in-site page changes. Chip price cross-fade fires. Menu items cascade.
 - CLS < 0.1 on Home while scrolling (390, 1440); Home LCP < 2.5 s on throttled mobile (4x CPU, ~1.6 Mbps, 150 ms RTT).
 """
 import functools, http.server, json, os, re, socketserver, sys, threading
@@ -155,7 +158,7 @@ def run():
         mm = pg.evaluate("() => [...document.querySelectorAll('#mobile-menu .mm__actions > *')].map(e => getComputedStyle(e).animationName)")
         check('mobile menu: items cascade in as it opens', mm and all(a == 'fx-in-rise' for a in mm), mm[:3])
         pg.keyboard.press('Escape')
-        # lotus intro: first page only
+        # lotus intro: every full page load, not on in-site page changes
         first = pg.evaluate("document.documentElement.hasAttribute('data-fx-intro')")
         ctx.close()
         ctx = b.new_context(viewport={'width': 1440, 'height': 900}); pg = ctx.new_page()
@@ -165,13 +168,114 @@ def run():
         a2 = pg.evaluate("() => [document.documentElement.hasAttribute('data-fx-intro'), document.documentElement.hasAttribute('data-fx'), getComputedStyle(document.querySelector('.brand .lotus path')).animationName]")
         pg.reload(wait_until='load')
         a3 = pg.evaluate("() => document.documentElement.hasAttribute('data-fx-intro')")
-        check('header lotus draws on the first page of a visit only (not after a page change or reload)', a1 == [True, 'fx-draw'] and a2 == [False, True, 'none'] and a3 is False, [a1, a2, a3])
+        check('header lotus draws on every full page load (owner, 29 Nov 2026), not replayed on an in-site page change', a1 == [True, 'fx-draw'] and a2 == [False, True, 'none'] and a3 is True, [a1, a2, a3])
         # hover: outline button fill sweep and link underline
         pg.goto(base + '/', wait_until='load'); pg.wait_for_timeout(1200)
         btn = pg.locator('.hero__actions .btn--outline').first; btn.hover(); pg.wait_for_timeout(600)
         sweep = pg.evaluate("() => { const b = document.querySelector('.hero__actions .btn--outline'); return [getComputedStyle(b, '::before').transform, getComputedStyle(b).color]; }")
         check('outline buttons: fill sweeps in on hover', sweep[0].startswith('matrix(1,') and sweep[1] == 'rgb(242, 232, 218)', sweep)
         ctx.close()
+
+        # 3a · iPhone Safari fires a scroll on load as its toolbar settles (owner report, 3 Dec 2026): the home intro must still play
+        ctx = b.new_context(viewport={'width': 390, 'height': 664}); pg = ctx.new_page()
+        pg.goto(base + '/', wait_until='load')
+        pg.evaluate("window.scrollTo(0, 4); window.dispatchEvent(new Event('scroll'))"); pg.wait_for_timeout(150)
+        still = pg.evaluate("""() => { const el = document.querySelector('.hero__sub'); const a = el && el.getAnimations().find(x => x.animationName === 'fx-in-soft');
+          return a ? a.playState : 'none'; }""")
+        check('home intro: a tiny load-time scroll (iPhone Safari toolbar) does not skip the staged fade-in', still == 'running', still)
+        pg.evaluate("window.scrollTo(0, 400)"); pg.wait_for_timeout(150)
+        done = pg.evaluate("""() => { const el = document.querySelector('.hero__sub'); const a = el && el.getAnimations().find(x => x.animationName === 'fx-in-soft');
+          return a ? a.playState : 'none'; }""")
+        check('home intro: a real scroll still finishes it at once', done in ('finished', 'none'), done)
+        # phones: the hero photo scrolls with the page while its arch opens; no pinned (sticky) frame, which felt stuck on iPhone
+        hero = pg.evaluate("""() => ({ pos: getComputedStyle(document.querySelector('.door__frame')).position,
+          open: getComputedStyle(document.querySelector('.door__picture')).animationName,
+          doors: [...document.querySelectorAll('.door-card__arch')].map(a => Math.round(a.getBoundingClientRect().width)), vw: innerWidth })""")
+        check('home hero on phones: arch opens on scroll without pinning the photo', hero['pos'] != 'sticky' and hero['open'] == 'door-open-m', hero)
+        check('home spa doors on phones: never wider than the screen', all(w <= hero['vw'] - 16 for w in hero['doors']), hero)
+        ctx.close()
+
+        # 3a2 · client agreement: once signed on this device (Documenso returns to /agreement/?signed=1) the prompts hide
+        ctx = b.new_context(viewport={'width': 390, 'height': 664}); pg = ctx.new_page()
+        pg.goto(base + '/', wait_until='load')
+        before = pg.evaluate("getComputedStyle(document.querySelector('.site-footer [data-agree-prompt]')).display")
+        pg.goto(base + '/agreement/?signed=1', wait_until='load')
+        thanks = pg.evaluate("getComputedStyle(document.querySelector('[data-agree-done]')).display")
+        pg.goto(base + '/', wait_until='load')
+        after = pg.evaluate("[getComputedStyle(document.querySelector('.site-footer [data-agree-prompt]')).display, getComputedStyle(document.querySelector('.sheet__agree')).display]")
+        check('agreement: prompts show until signed, then hide on this device; /agreement says thanks', before != 'none' and thanks == 'block' and after == ['none', 'none'], [before, thanks, after])
+        ctx.close()
+
+        # 3b · seasonal snow (site.json season.snow; owner request, 1 Dec 2026): ?snow=1 previews it on any day
+        snow_cfg = (json.load(open(os.path.join(ROOT, 'src/data/site.json'))).get('season') or {}).get('snow') or {}
+        if snow_cfg.get('starts') and snow_cfg.get('ends'):
+            SNOW = """() => { const s = document.querySelector('.snow'); if (!s) return null; const cs = getComputedStyle(s);
+              const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+              return { season: document.documentElement.getAttribute('data-season'), display: cs.display, pe: cs.pointerEvents, z: cs.zIndex,
+                anim: [getComputedStyle(s, '::before').animationName, getComputedStyle(s, '::after').animationName],
+                hitsSnow: !!(hit && hit.closest('.snow')), scrollW: document.documentElement.scrollWidth - innerWidth }; }"""
+            ctx = b.new_context(viewport={'width': 390, 'height': 664}); pg = ctx.new_page()
+            pg.goto(base + '/?snow=1', wait_until='load'); pg.wait_for_timeout(300)
+            on = pg.evaluate(SNOW)
+            check('snow: ?snow=1 shows it; it falls, never takes a tap, sits under the header and bottom bar, adds no sideways scroll',
+                  bool(on) and on['season'] == 'snow' and on['display'] == 'block' and on['pe'] == 'none' and on['anim'] == ['fx-snow', 'fx-snow']
+                  and int(on['z']) < 50 and not on['hitsSnow'] and on['scrollW'] <= 0, on)
+            pg.goto(base + '/about/', wait_until='load'); pg.wait_for_timeout(200)
+            kept = pg.evaluate(SNOW)
+            check('snow: the preview is remembered on the next page of the same tab', bool(kept) and kept['display'] == 'block', kept)
+            ctx.close()
+            for mode in ('reduced', 'paused', 'nojs'):
+                ctx = b.new_context(viewport={'width': 390, 'height': 664}, reduced_motion='reduce' if mode == 'reduced' else 'no-preference',
+                                    java_script_enabled=(mode != 'nojs'))
+                if mode == 'paused':
+                    ctx.add_init_script("try { localStorage.setItem('ush-motion', 'paused') } catch (e) {}")
+                pg = ctx.new_page(); pg.goto(base + '/?snow=1', wait_until='load'); pg.wait_for_timeout(200)
+                off = pg.evaluate("() => { const s = document.querySelector('.snow'); return s ? getComputedStyle(s).display : 'missing'; }")
+                check(f'snow: off with {mode}', off == 'none', off)
+                ctx.close()
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            today = datetime.now(ZoneInfo('America/Los_Angeles')).strftime('%Y-%m-%d')
+            in_window = snow_cfg['starts'] <= today <= snow_cfg['ends']
+            ctx = b.new_context(viewport={'width': 390, 'height': 664}); pg = ctx.new_page()
+            pg.goto(base + '/', wait_until='load'); pg.wait_for_timeout(200)
+            plain = pg.evaluate("() => getComputedStyle(document.querySelector('.snow')).display")
+            check(f"snow: without the preview flag it follows the dates ({snow_cfg['starts']} to {snow_cfg['ends']}; today {today})",
+                  plain == ('block' if in_window else 'none'), plain)
+            ctx.close()
+
+            # 3c · seasonal Christmas theme (site.json season.snow.theme): colours, logo snow and contrast, previewed with ?snow=1
+            if snow_cfg.get('theme') == 'christmas':
+                THEME = """() => { const cs = getComputedStyle(document.documentElement); const v = (n) => cs.getPropertyValue(n).trim().toUpperCase();
+                  const caps = document.querySelector('.brand .snowcaps'); const tip = document.querySelector('.brand .lotus__snow');
+                  return { attr: document.documentElement.getAttribute('data-season-theme'), text: v('--text'), btn: v('--btn'), band: v('--brown'),
+                    caps: caps ? getComputedStyle(caps).display : 'missing', tip: tip ? getComputedStyle(tip).display : 'missing',
+                    scrollW: document.documentElement.scrollWidth - innerWidth }; }"""
+                ctx = b.new_context(viewport={'width': 390, 'height': 664}); pg = ctx.new_page()
+                pg.goto(base + '/?snow=1', wait_until='load'); pg.wait_for_timeout(250)
+                th = pg.evaluate(THEME)
+                check('christmas theme: ?snow=1 turns the site pine and cranberry, with snow on the logo, and adds no sideways scroll',
+                      th['attr'] == 'christmas' and th['text'] == '#12351F' and th['btn'] == '#8E1B2A' and th['band'] == '#12351F'
+                      and th['caps'] == 'block' and th['tip'] == 'inline' and th['scrollW'] <= 0, th)
+                ctx.close()
+                AXE_JS = open(os.path.join(ROOT, 'node_modules', 'axe-core', 'axe.min.js')).read()
+                bad_axe = {}
+                for (w, h) in ((390, 664), (1440, 900)):
+                    ctx = b.new_context(viewport={'width': w, 'height': h}, reduced_motion='reduce'); pg = ctx.new_page()   # still: axe reads settled colours
+                    for path in ('/', '/menu/', '/massage/', '/facials/', '/specials/', '/gift-cards/', '/about/', '/contact/', '/policies/'):
+                        pg.goto(base + path + '?snow=1', wait_until='load'); pg.wait_for_timeout(200)
+                        pg.evaluate(AXE_JS)
+                        res = pg.evaluate("""async () => { const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice'] } });
+                          return r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => v.id + ':' + v.nodes.length + ' ' + (v.nodes[0].target || []).join(' ')); }""")
+                        if res: bad_axe[f'{w} {path}'] = res
+                    ctx.close()
+                check('christmas theme: axe finds 0 serious or critical issues on 9 pages (390 + 1440), so the new colours keep their contrast', not bad_axe, bad_axe)
+                plain_theme = None
+                ctx = b.new_context(viewport={'width': 390, 'height': 664}, java_script_enabled=False); pg = ctx.new_page()
+                pg.goto(base + '/?snow=1', wait_until='load')
+                plain_theme = pg.evaluate("() => [document.documentElement.getAttribute('data-season-theme'), getComputedStyle(document.documentElement).getPropertyValue('--text').trim().toUpperCase(), getComputedStyle(document.querySelector('.brand .snowcaps')).display]")
+                check('christmas theme: JS off keeps the usual colours and logo', plain_theme == [None, '#341204', 'none'], plain_theme)
+                ctx.close()
 
         # 4 · CLS while scrolling Home
         for (w, h) in ((390, 664), (1440, 900)):

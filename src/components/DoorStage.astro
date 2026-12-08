@@ -13,7 +13,8 @@
  *     focus); the arch widens over 15–55% (overlapping the fade, so the screen is never empty — QA m-5); holds to 100%.
  *     Arch at rest: --w: min(42vw, 62svh), inset(9% 4% 9% calc(96% - --w) round --w/2 --w/2 0 0)
  *     (height capped at 1.45 × --w).
- *   - phones/portrait: the arch, top-aligned at inset(2% 6% 40% 6% round …), widens over 0–55%, then holds.
+ *   - phones/portrait: no sticky frame (it felt stuck on iPhone, 3 Dec 2026); the arch, top-aligned at inset(2% 6% 0 6% round …),
+ *     widens as the page scrolls (0–60svh of page scroll).
  *   - both ends are inset(), so the clip-path interpolates smoothly; the photo never passes under text.
  * Never upscaled (QA M4): the TEMP photo is shown at most at its native size. On landscape screens the opened
  *   door is capped at the source width (--dw, 900px) and centred, instead of running full bleed; phones and
@@ -85,7 +86,7 @@ const mSizes = `max(min(100vw, ${m.src.width}px), min(${ratio} * 100vh, ${m.src.
     --arch-h: min(82%, calc(var(--w) * 1.45));
     --clip-rest-d: inset(calc((100% - var(--arch-h)) / 2) 4% calc((100% - var(--arch-h)) / 2) calc(96% - var(--w)) round calc(var(--w) / 2) calc(var(--w) / 2) 0 0);
     --clip-open-d: inset(0 calc((100% - min(100%, var(--dw))) / 2) round 0);   /* opened door, capped at the source width */
-    --clip-rest-m: inset(2% 6% 40% 6% round calc(var(--pw) * 0.44) calc(var(--pw) * 0.44) 0 0);
+    --clip-rest-m: inset(2% 6% 0 6% round calc(var(--pw) * 0.44) calc(var(--pw) * 0.44) 0 0);   /* bottom 0: no empty band ever shows under the arch (owner, 29 Nov 2026) */
     --clip-open-m: inset(0 round 0);
     /* At rest the photo (centred, ≤ --dw wide) slides under the arch in the right column; it slides back as the door opens */
     --rest-shift: translateX(calc(46vw - var(--w) / 2));
@@ -151,26 +152,32 @@ const mSizes = `max(min(100vw, ${m.src.width}px), min(${ratio} * 100vh, ${m.src.
 
   @supports (animation-timeline: view()) and (timeline-scope: --door) {
     @media (prefers-reduced-motion: no-preference) and (min-height: 500px) {
-      :global(html:not([data-motion='paused'])) .door__stage {
-        height: calc(var(--frame-h) + 70svh);   /* ≈170svh: contain range ≈ 70svh */
-        min-height: 0;
-        view-timeline: --door block;
-        view-timeline-inset: var(--header-h) 0px;
-      }
-      :global(html:not([data-motion='paused'])) .door__frame {
-        position: sticky;
-        top: var(--header-h);
-        height: var(--frame-h);
+      /* Landscape only: a tall stage with a sticky frame. Phones and portrait screens don't pin the photo: on iPhone
+         Safari the pinned photo felt stuck and glitchy (owner report, 3 Dec 2026), so it scrolls with the page while
+         the arch opens. */
+      @media (min-width: 768px) and (orientation: landscape) {
+        :global(html:not([data-motion='paused'])) .door__stage {
+          height: calc(var(--frame-h) + 70svh);   /* ≈170svh: contain range ≈ 70svh */
+          min-height: 0;
+          view-timeline: --door block;
+          view-timeline-inset: var(--header-h) 0px;
+        }
+        :global(html:not([data-motion='paused'])) .door__frame {
+          position: sticky;
+          top: var(--header-h);
+          height: var(--frame-h);
+        }
       }
 
-      /* Phones and portrait: top-aligned arch widens 0–55%, then holds */
+      /* Phones and portrait: top-aligned arch widens as the page scrolls, no pin */
       @media (max-width: 767px), (orientation: portrait) {
         :global(html:not([data-motion='paused'])) .door__picture {
           height: min(100%, var(--mh));
           clip-path: var(--clip-rest-m);
           animation-name: door-open-m; animation-timing-function: linear; animation-fill-mode: both; animation-duration: auto;
-          animation-timeline: --door;
-          animation-range: contain 0% contain 55%;
+          /* opens from the first pixel of scroll (owner, 29 Nov 2026), fully open after 60svh */
+          animation-timeline: scroll(root block);
+          animation-range: 0px 60svh;
         }
       }
 

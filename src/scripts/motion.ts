@@ -28,7 +28,7 @@ const GROUPS: Array<[Kind, string]> = [
   ['door', 'main .door-card__arch'],
   ['gift', 'main .giftcard'],
   ['img', 'main .card__media, main figure, main .b-media'],
-  ['lotus', '.footer__logo .lotus'],
+  ['lotus', '.footer__logo .lotus, main .ask__mark'],
   ['rise', [
     '.cards__list > li', '.offers__grid > *', '.b-cards > li', '.b-duo > *', '.b-ticks > li', '.b-rows > *',
     '.sp__list > *', '.faq__list > *', '.ct-spas__list > *', '.ct-faq__list > *', '.ab-how__list > *',
@@ -115,7 +115,7 @@ function arm(el: HTMLElement, kind: Kind, fold: number): void {
   const r = el.getBoundingClientRect();
   const laidOut = r.width > 0 || r.height > 0;
   if (laidOut && r.top < fold) return;              // on the first screen (or above it): leave visible
-  if (kind === 'img' && !el.querySelector('img')) return;
+  if (kind === 'img' && !el.querySelector('img, .card__type')) return;   // the photo-less "for two" card wipes in like the photos (owner report, 3 Dec 2026)
   if (kind === 'words' && !split(el)) return;
   if (kind === 'door' && !buildDoor(el)) return;
   el.setAttribute('data-rv', kind);
@@ -178,10 +178,30 @@ function revealAtEnd(): void {
 }
 
 /* ---------- page lifecycle ---------- */
+/* Home opening sequence: the moment the visitor scrolls, finish every intro fade so nothing is ever left hidden
+   for a fast scroller (owner sequence, 29 Nov 2026; styles/motion.css). */
+const INTRO = '.brand__word, .bottom-bar, .door__frame, .hero__title .hw, .hero__sub, .hero__actions, .hero__rating';
+function finishIntroOnScroll(signal: AbortSignal): void {
+  if (!document.querySelector('.door')) return;
+  // iPhone Safari (and in-app browsers such as Google Maps) fire a scroll event on load as the toolbar settles,
+  // with scrollY at 0 or a few pixels. Finish the intro only once the visitor has really scrolled
+  // (owner report, 3 Dec 2026: the home intro did not play on iPhone).
+  const ctrl = new AbortController();
+  signal.addEventListener('abort', () => ctrl.abort(), { once: true });
+  window.addEventListener('scroll', () => {
+    if (window.scrollY < 48) return;
+    ctrl.abort();
+    document.querySelectorAll(INTRO).forEach((el) => el.getAnimations().forEach((a) => {
+      if (a instanceof CSSAnimation && a.animationName === 'fx-in-soft') a.finish();
+    }));
+  }, { passive: true, signal: ctrl.signal });
+}
+
 function init(): void {
   teardown();
   abort = new AbortController();
   parallaxFallback(abort.signal);
+  finishIntroOnScroll(abort.signal);
   if (!motionOn() || !('IntersectionObserver' in window)) return;
   io = new IntersectionObserver(reveal, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
   ro = 'ResizeObserver' in window ? new ResizeObserver((list) => list.forEach((e) => layoutDoor(e.target as HTMLElement))) : null;
@@ -214,6 +234,9 @@ document.addEventListener('astro:before-swap', (e) => {
   teardown();
   const doc = (e as Event & { newDocument?: Document }).newDocument;
   if (doc && root.hasAttribute('data-fx')) doc.documentElement.setAttribute('data-fx', '');   // keep motion on; never replay the lotus intro
+  if (doc && root.hasAttribute('data-season')) doc.documentElement.setAttribute('data-season', root.getAttribute('data-season') || '');   // seasonal snow stays on across in-site page changes
+  if (doc && root.hasAttribute('data-agreed')) doc.documentElement.setAttribute('data-agreed', '');   // agreement signed on this device: prompts stay hidden
+  if (doc && root.hasAttribute('data-season-theme')) doc.documentElement.setAttribute('data-season-theme', root.getAttribute('data-season-theme') || '');
 });
 document.addEventListener('astro:page-load', init);
 

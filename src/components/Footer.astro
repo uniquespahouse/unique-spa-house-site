@@ -9,6 +9,7 @@ import { SPAS, spaBookingUrl } from '../lib/catalog';
 import { TREATMENTS, offerLinks } from '../lib/nav';
 import { GUIDES_LIVE, GUIDES_HUB } from '../lib/guides';
 import LotusMark from './LotusMark.astro';
+import SnowCaps from './SnowCaps.astro';
 import Icon from './Icon.astro';
 import MotionToggle from './MotionToggle.astro';
 const year = new Date().getFullYear();
@@ -16,7 +17,7 @@ const year = new Date().getFullYear();
 <footer class="site-footer on-dark">
   <div class="container--wide footer__grid">
     <div class="footer__brand">
-      <a class="footer__logo" href="/"><LotusMark size={34} /><span>Unique Spa House</span></a>
+      <a class="footer__logo" href="/"><LotusMark size={34} /><span class="snowword">Unique Spa House<SnowCaps /></span></a>
       <p class="footer__tag">Massage, facials and body treatments in San Diego (Mission Valley) and Del Mar.</p>
       <p class="footer__contact">
         <a href={site.phone.tel} data-track="call_click" data-track-props='{"placement":"footer"}'><Icon name="phone" />{site.phone.display}</a>
@@ -57,6 +58,7 @@ const year = new Date().getFullYear();
       <ul role="list" class="footer__links">
         {offerLinks().map((l) => <li><a href={l.href}>{l.label}</a></li>)}
         <li><a href="/policies#canceling">Change or cancel a booking</a></li>
+        <li data-agree-prompt><a href="/agreement">Sign your client agreement</a></li>
       </ul>
     </div>
   </div>

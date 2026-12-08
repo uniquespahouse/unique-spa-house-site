@@ -14,6 +14,7 @@
   },
   "sms": "sms:+18582938900",
   "email": "ushouse2022@gmail.com",
+  "agreement_url": "https://ush-intake.ushouse2022.workers.dev/",
   "rating": {
     "text": "4.7 on Google · 103 reviews · San Diego",
     "rating_checked": "2026-10-23",
@@ -93,12 +94,23 @@
   },
   "flags": {
     "refer_live": false,
+    "journey_live": false,
+    "_journey": "Visitor journey (owner request, Ian, 7 Dec 2026): first-party ush_v cookie, page views and taps linked to a client once they identify themselves (our own email/text links, enquiry forms), shown on the staff dashboard. false = no cookie, nothing stored, privacy page unchanged. Set true only after Katy and the lawyer approve the privacy wording (journey-notes/APPROVE.md).",
     "rewards_live": false,
     "first_visit_live": false,
     "_note": "Refer, Rewards and First-visit prices render only once the owner says yes (P0 question 5) / Square Loyalty is on. google_booking_live: Reserve with Google is on (G-RwG) — only then do /policies and /locations/del-mar mention Google bookings.",
     "google_booking_live": false,
     "guides_live": false,
     "_guides": "Service guides (/guides/, src/data/guides.json) go live only once Katy approves them (guides-notes/APPROVE.md). false = the pages are not built, nothing links to them, and they are in neither sitemap.xml nor llms.txt. true = built, linked from the footer, the related service pages and llms.txt, and listed in the sitemap on a launch build. Env GUIDES=1/0 overrides for a test build."
+  },
+  "season": {
+    "_note": "Seasonal site effects (owner request, 1 Dec 2026). snow: a soft, slow snowfall over every page between starts and ends (Los Angeles dates, both inclusive); null dates = off. It follows the site's motion rules: JS on only, off with reduced motion or Pause motion, never blocks a tap. Add ?snow=1 to any URL to preview it on another day.",
+    "snow": {
+      "starts": "2026-12-02",
+      "ends": "2026-12-26",
+      "theme": "christmas",
+      "_theme": "christmas = on the same days the site also wears the Christmas look: pine green in place of the brown, cranberry red for Book buttons and accent words, and snow on the logo (styles/global.css, end). null = snow only, usual colours."
+    }
   },
   "gift_offer": {
     "option": "A",
